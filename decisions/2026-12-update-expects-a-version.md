@@ -94,6 +94,9 @@ is stored.
 
 Only the positional form takes `expect`. `update:json:` does not: an atServer
 ignores a JSON field it does not know, and a condition must never be ignored.
+An update of `privatekey:at_pkam_publickey` takes no `expect` either: the
+atServer stores no record under that name whose version it could check. An
+`expect` on it is a syntax error too, `AT0003`.
 
 ### The version
 
