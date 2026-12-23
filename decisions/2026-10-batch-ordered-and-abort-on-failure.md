@@ -85,13 +85,15 @@ This is ABNF ([RFC 5234](https://www.rfc-editor.org/rfc/rfc5234), with the
 `%s` of [RFC 7405](https://www.rfc-editor.org/rfc/rfc7405) for a string that
 is matched exactly). `begin-array`, `end-array`, `value-separator` and `object`
 are JSON's own rules, from
-[RFC 8259](https://www.rfc-editor.org/rfc/rfc8259).
+[RFC 8259](https://www.rfc-editor.org/rfc/rfc8259). A command ends at its
+first line feed, so the list holds none, though JSON would allow one between
+its tokens.
 
 `abortOnFailure` is a bare flag: present means stop at the first failure,
-absent means run every command. It is read in any letter case, as an ABNF
-string is; `batch:` itself is matched exactly, as it is today. `entries` is the
-list of `{"id": <int>, "command": "<command>"}` objects that `batch` takes
-today.
+absent means run every command. Its ASCII letters are read in either case, as
+an ABNF string's are, and no other character stands in for one of them;
+`batch:` itself is matched exactly, as it is today. `entries` is the list of
+`{"id": <int>, "command": "<command>"}` objects that `batch` takes today.
 
 The flag starts with a letter and a list never does, so the two cannot be
 mistaken for each other. Any other text in the flag's place is not a list, and
@@ -161,9 +163,11 @@ refuses it.
 
 ### Expected Consequences
 
-* at_commons reads a batch command with a function that follows the grammar
-  above, writes one with a builder, and carries the reply's `skipped` field.
-  Its pattern for `batch` does not change.
+* at_commons reads a batch command with a function that splits off the flag
+  as the grammar above has it, writes one with a builder, and carries the
+  reply's `skipped` field. Its pattern for `batch` does not change and is not
+  what reads a command: a reader that still matches it refuses a batch that
+  carries the flag.
 * Every atServer implementation checks a batch against the six verbs before
   running it, runs it in order, honours `abortOnFailure`, gives every command
   an entry, and lists `batch.abortOnFailure` in `info`.
