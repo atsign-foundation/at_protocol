@@ -1,7 +1,7 @@
 # An ordered batch that can stop at its first failure
 
 * **Status:** Draft
-* **Last Updated:** 2026-10-04
+* **Last Updated:** 2026-12-23
 * **Objective:** Make `batch` run a fixed set of verbs in order, and let a
 client ask it to stop at the first command that fails.
 
@@ -74,13 +74,36 @@ described in
 
 ### Grammar
 
-```text
-batch[:abortOnFailure]:<json>
+```abnf
+batch-command    = %s"batch:" [ abort-on-failure ":" ] entries
+abort-on-failure = "abortOnFailure"
+entries          = begin-array [ entry *( value-separator entry ) ] end-array
+entry            = object
 ```
 
+This is ABNF ([RFC 5234](https://www.rfc-editor.org/rfc/rfc5234), with the
+`%s` of [RFC 7405](https://www.rfc-editor.org/rfc/rfc7405) for a string that
+is matched exactly). `begin-array`, `end-array`, `value-separator` and `object`
+are JSON's own rules, from
+[RFC 8259](https://www.rfc-editor.org/rfc/rfc8259).
+
 `abortOnFailure` is a bare flag: present means stop at the first failure,
-absent means run every command. `<json>` is the list of
-`{"id": <int>, "command": "<command>"}` objects that `batch` takes today.
+absent means run every command. It is read in any letter case, as an ABNF
+string is; `batch:` itself is matched exactly, as it is today. `entries` is the
+list of `{"id": <int>, "command": "<command>"}` objects that `batch` takes
+today.
+
+The flag starts with a letter and a list never does, so the two cannot be
+mistaken for each other. Any other text in the flag's place is not a list, and
+the atServer refuses the whole batch as it refuses any batch that is not one.
+
+The other verbs' grammars are regular expressions that each reader compiles.
+`batch` is not given one for its flag, for two reasons:
+
+* The flag's letter case would depend on how each reader compiled the pattern.
+* A reader that took up a changed pattern before its handling of the flag
+  would accept the flag and not act on it. Read as above, a flag that is not
+  recognised stays in front of the list, and the batch is refused.
 
 ### What a batch may carry
 
@@ -138,8 +161,9 @@ refuses it.
 
 ### Expected Consequences
 
-* at_commons carries the flag in the grammar and the builder, and the reply's
-  `skipped` field.
+* at_commons reads a batch command with a function that follows the grammar
+  above, writes one with a builder, and carries the reply's `skipped` field.
+  Its pattern for `batch` does not change.
 * Every atServer implementation checks a batch against the six verbs before
   running it, runs it in order, honours `abortOnFailure`, gives every command
   an entry, and lists `batch.abortOnFailure` in `info`.
