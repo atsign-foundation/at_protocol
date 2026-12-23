@@ -19,18 +19,19 @@ and answers with one entry per command:
 data:[{"id":1,"response":{...}},{"id":2,"response":{...}}]
 ```
 
-Today at_client uses it only to push sync changes, which are updates and
-deletes. What else a batch may carry isn't specified, so a client can't rely
-on a `lookup` or a `notify` working inside one on every atServer
-implementation. A failed command is recorded and the batch carries on, and a
-command that matches no verb, or fails with no error code, gets no entry in
-the reply at all.
+Today at_client uses it to push sync changes, to look up the namespace keys
+of several namespaces at once, and to store a record together with a
+notification about it. What a batch may carry isn't specified, so a client
+can't rely on a `lookup` or a `notify` working inside one on every atServer
+implementation. A failed command is recorded and the batch carries on.
+Older atServers also left a command that matched no verb, or failed with no
+error code, out of the reply.
 
-Some of what at_client does needs one write to succeed before the next is
-made. To mint a namespace key, a client first takes a lock, a short-lived
-immutable record that the atServer refuses to create twice, and only then
-publishes. That takes a round trip per step, and the lock only narrows the
-window in which two enrollments can collide.
+Some of what a client does needs one command to succeed before the next is
+run: a notification about a record should go only when the record was
+stored, and a write under a lock only when the lock was taken. Today that
+takes a round trip per step, or a batch whose second command runs whatever
+became of the first.
 
 ## Goals
 
@@ -38,7 +39,7 @@ window in which two enrollments can collide.
   `delete`, on every atServer implementation that advertises it.
 * Its commands run in the order given.
 * A client can ask a batch to stop at the first command that fails, so one
-  request can take a lock and act under it.
+  request can carry a step and what depends on it.
 * Every command in a batch gets an entry in the reply.
 * `notify:all` is deprecated in favour of a batch of `notify` commands.
 
@@ -51,8 +52,8 @@ window in which two enrollments can collide.
 
 * ### Option 1 - Keep sending one request per step
 
-  Rejected, as it keeps the round trip per step and the window between taking
-  a lock and acting under it.
+  Rejected, as it keeps a round trip for every step that must succeed before
+  the next.
 
 * ### Option 2 - Specify batch, and add a flag to stop at the first failure
 
@@ -152,6 +153,13 @@ When another enrollment holds the lock, the first command fails and nothing
 else runs. When it succeeds, the guarded writes follow in the same request,
 with no round trip between taking the lock and acting under it.
 
+This serves a write that can follow its lock at once. at_client's
+namespace-key and signing-root mints are not that: between lock and write,
+each reads what is published, and the namespace-key mint also sends the new
+key's private half, sealed, to each enrollment that is to hold it, before it
+publishes. The flag does not make their publish exclusive. That would take a
+condition on the write itself, which this record does not cover.
+
 ### notify:all
 
 `notify:all` is unused legacy. A batch of `notify` commands does what it was
@@ -171,9 +179,9 @@ refuses it.
 * Every atServer implementation checks a batch against the six verbs before
   running it, runs it in order, honours `abortOnFailure`, gives every command
   an entry, and lists `batch.abortOnFailure` in `info`.
-* at_client uses the flag only where its atServer lists the feature. Its
-  namespace-key and signing-root mint locks, and any other step that must
-  succeed before the next, can each become one request.
+* at_client uses the flag only where its atServer lists the feature. A step
+  that must succeed before the next can share one request with it when
+  nothing else comes between them, which rules out the mints, as above.
 * One request can carry a notification to each of many recipients, as a batch
   of `notify` commands.
 * at_commons marks `notify:all`'s grammar and builder deprecated, and every
