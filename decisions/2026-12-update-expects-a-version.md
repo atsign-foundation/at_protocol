@@ -141,9 +141,8 @@ record's version is then 0 for `expect:none` and one more than expected
 otherwise.
 
 When it does not hold, the record is left as it was, nothing is notified, and
-the reply
-is an error with code `AT0036`. The connection stays open. The reply does not
-say what the record is now; the client reads it.
+the reply is an error with code `AT0036`. The connection stays open. The
+reply does not say what the record is now; the client reads it.
 
 Inside a `batch`, a refused update is an entry with that error code.
 
