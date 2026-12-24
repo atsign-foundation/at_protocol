@@ -62,8 +62,9 @@ atServer returns it in the metadata of `llookup:meta` and `llookup:all`.
 
 `update` takes an optional `expect`, naming either `none` or a version. The
 atServer stores the update only if there is no record, for `none`, or the
-record is at that version. Otherwise it stores nothing and answers with a new
-error code. An atServer lists the capability in `info` as `update.expect`.
+record is at that version. Otherwise it leaves the record as it was and
+answers with a new error code. An atServer lists the capability in `info` as
+`update.expect`.
 
 ## Proposal in Detail
 
@@ -139,7 +140,8 @@ When the condition holds, the reply is what `update` gives today, and the
 record's version is then 0 for `expect:none` and one more than expected
 otherwise.
 
-When it does not hold, nothing is stored, nothing is notified, and the reply
+When it does not hold, the record is left as it was, nothing is notified, and
+the reply
 is an error with code `AT0036`. The connection stays open. The reply does not
 say what the record is now; the client reads it.
 
